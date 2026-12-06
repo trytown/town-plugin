@@ -1,0 +1,46 @@
+# Copy to .github/workflows/town-assessment-weekly.yml in the agent checkout.
+# Commit town.yaml and a filled-in town-assessment.json. Use a runner with Node.js 18+.
+# Set TOWN_CLI_VERSION to a released version with `town assess`, and TOWN_ASSESSMENT_TOKEN to a Town CLI session.
+# Install the agent's dependencies before the assessment.
+name: Town weekly assessment
+on:
+  schedule:
+    - cron: '17 9 * * 1'  # Mondays at 09:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: town-weekly-assessment
+  cancel-in-progress: false
+jobs:
+  assessment:
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 60  # Cases run serially; increase for larger or slower benchmarks.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Town CLI
+        env:
+          TOWN_CLI_VERSION: ${{ vars.TOWN_CLI_VERSION }}
+        run: |
+          test -n "$TOWN_CLI_VERSION" || { echo "Set TOWN_CLI_VERSION to an exact CLI release."; exit 1; }
+          npm install --prefix "$RUNNER_TEMP/town-cli" "@trytown/cli@$TOWN_CLI_VERSION"
+      # Install agent dependencies here. Pass only required model credentials to the next step.
+      - name: Rerun the reviewed benchmark
+        env:
+          TOWN_ASSESSMENT_TOKEN: ${{ secrets.TOWN_ASSESSMENT_TOKEN }}
+          XDG_CONFIG_HOME: ${{ runner.temp }}/town-weekly-config
+        run: |
+          test -n "$TOWN_ASSESSMENT_TOKEN" || { echo "Set TOWN_ASSESSMENT_TOKEN."; exit 1; }
+          rm -f .town/report.md .town/report.pdf .town/slack-tldr.txt
+          "$RUNNER_TEMP/town-cli/node_modules/.bin/town" assess --config town-assessment.json --dry-run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: town-weekly-assessment
+          path: |
+            .town/report.pdf
+            .town/report.md
+            .town/slack-tldr.txt
+          include-hidden-files: true

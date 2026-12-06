@@ -1,0 +1,12 @@
+{
+  "name": "town",
+  "description": "Town: independent assessment of agents",
+  "owner": { "name": "Town" },
+  "plugins": [
+    {
+      "name": "town",
+      "source": "./plugins/town",
+      "description": "Assess your agent with Town: install the CLI, record the agent with the Town SDK, run it on generated scenarios in a simulated environment, get a verified score"
+    }
+  ]
+}
