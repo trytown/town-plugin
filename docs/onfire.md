@@ -8,7 +8,19 @@ Town builds a realistic fictional version of your company, plants facts with ans
 curl -fsSL https://get.trytown.dev | sh     # Town CLI (Node 18+ is installed if missing)
 # If `town` is not found:
 export PATH="$HOME/.local/bin:$PATH"
+town setup
 ```
+
+`town setup` installs the engine from PyPI; the Town plugin setup step is an alternative. Run `town doctor` after installation:
+
+| Check | Required? |
+| --- | --- |
+| Node 18+, Python 3.11–3.13, engine extras, OpenAI key, writable build directory | Yes |
+| Live OpenAI validation and company-model access | Key rejection/no quota fails; network or model access warns |
+| CLI on PATH, CLI/engine versions, Claude plugin and port 8080 | No; warnings only |
+| Optional storage, HTTP-auth and trace-import configuration | No; reports only whether each is set |
+
+Use `town doctor --offline` to skip network checks. Doctor output never includes key or token values.
 
 In Claude Code you can use the Town plugin instead:
 

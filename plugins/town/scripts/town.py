@@ -2,6 +2,7 @@
 """Helper of the Town plugin for Claude Code. Standard library only; recording works from the plugin directory without installing anything.
 
   town.py setup [--source PATH_OR_URL]                        install the Town CLI (town-engine) in ~/.town/engine, once
+  town.py doctor [--json] [--offline]                         check Town's prerequisites
   town.py engine -- <town-engine arguments ...>               run the Town CLI installed by setup, e.g.
       engine -- company build --desc "..."                    build a fictional company with planted truths for an agent
       engine -- company serve <slug> | company score <slug> --run <dir>
@@ -93,6 +94,34 @@ def engine_binary():
     return ENGINE / ("Scripts" if os.name == "nt" else "bin") / ("town-engine.exe" if os.name == "nt" else "town-engine")
 
 
+def _run_doctor(options=()):
+    town = shutil.which("town")
+    town_version = _town_cli_version(town) if town else None
+    if town and town_version is not None and town_version >= (0, 7, 0):
+        command = [town, "doctor", *options]
+    elif engine_binary().exists():
+        command = [str(engine_binary()), "doctor", *options]
+    else:
+        print("Town doctor is unavailable; run `town.py setup` first.", file=sys.stderr)
+        return 1
+    try:
+        return subprocess.run(command).returncode
+    except OSError as exc:
+        print(f"Could not run Town doctor: {type(exc).__name__}.", file=sys.stderr)
+        return 1
+
+
+def _town_cli_version(town):
+    try:
+        result = subprocess.run([town, "--version"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    match = re.search(r"(?<!\d)(\d+)\.(\d+)\.(\d+)(?!\d)", result.stdout + result.stderr)
+    return tuple(map(int, match.groups())) if match else None
+
+
 def _resolve_engine_source(explicit, checkout):
     if explicit:
         return explicit
@@ -156,6 +185,7 @@ def setup(args):
     if subprocess.run([str(engine_binary()), "--help"], stdout=subprocess.DEVNULL).returncode != 0:
         sys.exit(f"the Town CLI in {ENGINE} does not start; run: town.py setup --upgrade")
     print(f"Town CLI ready: {engine_binary()}")
+    _run_doctor()
 
 
 def engine(args):
@@ -165,6 +195,11 @@ def engine(args):
     local = {k: v for k, v in os.environ.items() if k != "TOWN_TRACE_URL" and (k != "TOWN_TRACE_TOKEN" or command[:1] == ["sdk"])}
     # the plugin records locally only: an inherited collector is not passed on to agent runs; `sdk collect` itself keeps its token
     sys.exit(subprocess.run([str(engine_binary())] + command, env=local).returncode)
+
+
+def doctor(args):
+    options = (["--json"] if args.json else []) + (["--offline"] if args.offline else [])
+    sys.exit(_run_doctor(options))
 
 
 def bundle(args):
@@ -202,6 +237,10 @@ def main():
     p = commands.add_parser("engine")
     p.add_argument("command", nargs=argparse.REMAINDER)
     p.set_defaults(handler=engine)
+    p = commands.add_parser("doctor")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--offline", action="store_true")
+    p.set_defaults(handler=doctor)
     p = commands.add_parser("bundle")
     p.set_defaults(handler=bundle)
     args = parser.parse_args()

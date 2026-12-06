@@ -20,13 +20,14 @@ command is run as `town.py engine -- ...`. The Town CLI (`town company ...`) run
 
 ## Steps
 
-0. **Install the Town CLI.** Run `town.py setup`. It builds a private environment in `~/.town/engine`. If it reports
-   that no Python 3.11+ was found or the repository could not be reached, show the user the message and the fix it
-   names; do not work around it. Then check that the installed CLI has the company commands with
-   `town.py engine -- company build --help`; if it answers `invalid choice`, the install predates them: run
-   `town.py setup --upgrade`.
+0. **Install and check prerequisites before a build.** Run `town.py setup`; it installs the engine if needed and ends
+   with doctor. Then run `town.py doctor` with live checks. If it reports `ready: no` or a required check fails,
+   explain the failures and fixes, then stop. Builds use live model calls, so do not substitute the offline check.
 
-1. **Gather what the company should look like.** Ask for, and use only what the user gives you:
+1. **Confirm the company commands.** Check the installed engine with `town.py engine -- company build --help`; if it
+   answers `invalid choice`, the install predates them: run `town.py setup --upgrade`.
+
+2. **Gather what the company should look like.** Ask for, and use only what the user gives you:
    - a description of the company the agent sells to or works for, in a few sentences (industry, product, pricing,
      who buys it, sales motion, region, CRM and chat tools). A real company may be named as the model ("like X"); Town
      invents a fictional one and never reuses the real name;
@@ -36,11 +37,11 @@ command is run as `town.py engine -- ...`. The Town CLI (`town company ...`) run
      around the tools the agent really calls.
    Size is `--size small` (default) or `medium`.
 
-2. **Tell the user what is sent to a model.** The build calls OpenAI models (`--model`, default `gpt-5.4`, and
+3. **Tell the user what is sent to a model.** The build calls OpenAI models (`--model`, default `gpt-5.4`, and
    `--bulk-model`, default `gpt-5.4-mini`), so it needs `OPENAI_API_KEY`, and the description, the documents and the
    tool list are sent to them. Get the user's go-ahead.
 
-3. **Build, and get the owner's approval.** Run, without `--yes`:
+4. **Build, and get the owner's approval.** Run, without `--yes`:
    ```
    town.py engine -- company build --desc "<description>" [--docs ...] [--agent-tools FILE] --lake local
    ```
@@ -59,14 +60,14 @@ command is run as `town.py engine -- ...`. The Town CLI (`town company ...`) run
      only if the user says so for this build.
    - any other `need` (a `Town defect`, a blocked fetch): show it to the user with the files it names and stop.
 
-4. **Report the result.** When the status is `complete` (or `complete_with_limits`, say so and name the limits), give
+5. **Report the result.** When the status is `complete` (or `complete_with_limits`, say so and name the limits), give
    the user: the company slug and version, the row counts per table from the summary, how many truths were planted
    (the length of `truths.json`, never its contents; the printed summary's `solver_results` hold the truths' answers,
    so do not paste the summary), and where it is stored (`town/companies/<slug>/v<N>/`, and the
    lake keys when `--lake` published it). The same description, documents and options build the same version again
    without new model calls.
 
-5. **Connect the user's agent.** `company serve` serves the company over MCP. Reads: `search_accounts`, `get_account`,
+6. **Connect the user's agent.** `company serve` serves the company over MCP. Reads: `search_accounts`, `get_account`,
    `list_deals`, `get_deal`, `search_notes`, `list_slack_channels`, `read_slack_channel`, `search_slack`,
    `search_signals`, `list_reps`. Writes: `update_deal`, `create_note`, `post_slack`; they land in the session only,
    never in the company version. Each session is recorded in `town/companies/<slug>/v<N>/runs/<session_id>/`.
@@ -93,7 +94,7 @@ command is run as `town.py engine -- ...`. The Town CLI (`town company ...`) run
    Then let the user (or their agent) work on the tasks they care about, for example "which deals at risk this quarter,
    and why", "who is the real champion on deal X", "update the CRM where it is wrong".
 
-6. **Score.** After a session, take the run directory it was recorded in and, if the user has the agent's final
+7. **Score.** After a session, take the run directory it was recorded in and, if the user has the agent's final
    answer as text, a file with it:
    ```
    town.py engine -- company score <slug> --run town/companies/<slug>/v<N>/runs/<session_id> [--answer answer.md]
@@ -101,7 +102,7 @@ command is run as `town.py engine -- ...`. The Town CLI (`town company ...`) run
    Give the user what it prints: which planted truths the agent found and which it missed, and whether each CRM write
    was right. Do not add findings the score does not contain.
 
-7. **Qualify the company.** Run the reference, no-op and broken-agent controls before relying on a company:
+8. **Qualify the company.** Run the reference, no-op and broken-agent controls before relying on a company:
    ```
    town.py engine -- company qualify <slug> [--reference-model NAME] [--model JUDGE_MODEL] [--attempts N]
    ```
