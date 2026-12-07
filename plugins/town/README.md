@@ -29,7 +29,8 @@ documents or URLs, your agent's tool list), runs `company build`, shows you `rev
 it, then reports the row counts and how many truths were planted. The company is stored in
 `town/companies/<slug>/v<N>/`. Connect your agent to it over MCP with `company serve` (stdio, or HTTP with
 `TOWN_COMPANY_TOKEN`), and score each session with `company score`. The same commands are `town company build|serve|score`
-in the Town CLI. Building calls OpenAI models (needs `OPENAI_API_KEY`).
+in the Town CLI. Building calls the models of your own key: an OpenAI or Anthropic API key (`OPENAI_API_KEY` or
+`ANTHROPIC_API_KEY`; with both set, choose with `TOWN_LLM_PROVIDER`).
 
 ## What it does and does not do
 

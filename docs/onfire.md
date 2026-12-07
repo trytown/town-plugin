@@ -15,8 +15,10 @@ town setup
 
 | Check | Required? |
 | --- | --- |
-| Node 18+, Python 3.11–3.13, engine extras, OpenAI key, writable build directory | Yes |
-| Live OpenAI validation and company-model access | Key rejection/no quota fails; network or model access warns |
+| Node 18+, Python 3.11–3.13, engine extras, an OpenAI or Anthropic API key, writable build directory | Yes |
+| Live key validation (OpenAI or Anthropic) and company-model access | Key rejection or no credit fails; network or model access warns |
+| Both keys set without `TOWN_LLM_PROVIDER` | Fails, with the command that chooses one |
+| `GITHUB_TOKEN` for researching systems Town has not seen | No; warns with the fix |
 | CLI on PATH, CLI/engine versions, Claude plugin and port 8080 | No; warnings only |
 | Optional storage, HTTP-auth and trace-import configuration | No; reports only whether each is set |
 
@@ -29,7 +31,7 @@ In Claude Code you can use the Town plugin instead:
 /plugin install town@town
 ```
 
-The plugin's setup step installs `town-engine[bench,mcp]==0.6.0`, a compiled wheel from PyPI. Set `OPENAI_API_KEY` in your environment. No Onfire credentials, traces, or GitHub repository access are needed.
+The plugin's setup step installs `town-engine[bench,mcp]==0.7.0`, a compiled wheel from PyPI. Set an OpenAI or Anthropic API key in your environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`). If both are set, choose one with `export TOWN_LLM_PROVIDER=openai` or `export TOWN_LLM_PROVIDER=anthropic`. No Onfire credentials, traces, or GitHub repository access are needed.
 
 ## 2. Build your company (about 10 minutes, about $1)
 

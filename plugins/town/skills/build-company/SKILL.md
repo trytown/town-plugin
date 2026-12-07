@@ -37,9 +37,10 @@ command is run as `town.py engine -- ...`. The Town CLI (`town company ...`) run
      around the tools the agent really calls.
    Size is `--size small` (default) or `medium`.
 
-3. **Tell the user what is sent to a model.** The build calls OpenAI models (`--model`, default `gpt-5.4`, and
-   `--bulk-model`, default `gpt-5.4-mini`), so it needs `OPENAI_API_KEY`, and the description, the documents and the
-   tool list are sent to them. Get the user's go-ahead.
+3. **Tell the user what is sent to a model.** The build calls the models of the user's own key: an OpenAI or
+   Anthropic API key (`OPENAI_API_KEY`: `--model` default `gpt-5.4`, `--bulk-model` default `gpt-5.4-mini`;
+   `ANTHROPIC_API_KEY`: `claude-opus-5-5` and `claude-haiku-5-5`; with both keys set, `TOWN_LLM_PROVIDER` chooses).
+   The description, the documents and the tool list are sent to that provider. Get the user's go-ahead.
 
 4. **Build, and get the owner's approval.** Run, without `--yes`:
    ```
