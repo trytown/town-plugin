@@ -1,6 +1,6 @@
 {
   "name": "town",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Assess your agent with Town: install the CLI, record the agent with the Town SDK, run it on generated scenarios in a simulated environment, get a verified score; build a fictional company for a sales agent and score what it finds",
   "author": { "name": "Town" },
   "repository": "https://github.com/trytown/town-plugin",
