@@ -31,13 +31,15 @@ In Claude Code you can use the Town plugin instead:
 /plugin install town@town
 ```
 
-The plugin's setup step installs `town-engine[bench,mcp]==0.7.4`, a compiled wheel from PyPI. Set an OpenAI or Anthropic API key in your environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`). If both are set, choose one with `export TOWN_LLM_PROVIDER=openai` or `export TOWN_LLM_PROVIDER=anthropic`. If your Anthropic key is not scoped to a workspace, also set `ANTHROPIC_WORKSPACE_ID` to the workspace's ID. No Onfire credentials, traces, or GitHub repository access are needed.
+The plugin's setup step installs `town-engine[bench,mcp]==0.7.5`, a compiled wheel from PyPI. Set an OpenAI or Anthropic API key in your environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`). If both are set, choose one with `export TOWN_LLM_PROVIDER=openai` or `export TOWN_LLM_PROVIDER=anthropic`. If your Anthropic key is not scoped to a workspace, also set `ANTHROPIC_WORKSPACE_ID` to the workspace's ID. No Onfire credentials, traces, or GitHub repository access are needed.
 
 ## 2. Build your company (about 10 minutes, about $1)
 
 ```sh
 town company build --desc-file onfire.md --docs https://<your public pages> --size small
 ```
+
+If the description leaves out something Town needs (for example the company's industry), the command stops with `needs_owner`, names the missing answers and prints the exact command to continue: put the answers in a JSON file and run `town company create --resume <run id> --answers answers.json`.
 
 Town writes a versioned company: accounts, contacts, deals with stage history, calls with transcripts, emails, Slack, product signals and outside-in data. It plants findable facts (champions, blockers, objections, competitors, budget timing, CRM drift, budget freezes, quiet champions …) and computes the gold answer for each benchmark question from the data itself:
 
