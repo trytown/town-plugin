@@ -1,0 +1,44 @@
+Town Software License
+
+Copyright (c) 2025-2026 Town. All rights reserved.
+
+This software, including the Town engine (town-engine), the Town CLI (@trytown/cli), the Town plugin and SDK,
+their compiled modules, prompts, data packs, templates and documentation (the "Software"), is proprietary to
+Town and is licensed, not sold.
+
+1. License. Town grants you a limited, non-exclusive, non-transferable, revocable license to install and use the
+   Software solely for your internal evaluation and testing of AI agents, and only under, and for the term of,
+   your agreement with Town (pilot, trial or subscription). If you have no such agreement, you may not use the
+   Software.
+
+2. Restrictions. Except to the extent applicable law expressly permits it despite this restriction, you may not,
+   and may not allow anyone else to:
+   a. reverse engineer, decompile, disassemble, decrypt or otherwise attempt to derive the source code,
+      algorithms, structure or design of the Software or any part of it;
+   b. extract, copy, record, log or reproduce the prompts, instructions, schemas, rules or other content the
+      Software contains or sends to a model provider, including by inspecting, proxying or intercepting its
+      network traffic or by modifying or instrumenting the Software at runtime, except as needed to operate it;
+   c. use the Software, its outputs or anything derived from them to build, train, benchmark for, or improve a
+      product or service that competes with Town;
+   d. copy, modify, translate or create derivative works of the Software;
+   e. sell, sublicense, rent, lend, distribute, publish or make the Software available to any third party, or
+      host it as a service for others;
+   f. remove or alter any proprietary notice, or circumvent any technical measure that protects the Software.
+
+3. Your data and keys. Model-provider API keys you supply and the agent traces you record remain yours. The
+   Software uses your keys only to call the provider you choose on your behalf.
+
+4. Ownership. Town and its licensors retain all right, title and interest in the Software, including all
+   intellectual property rights. No rights are granted except those expressly stated here.
+
+5. Termination. This license ends automatically when your agreement with Town ends or if you breach these terms.
+   On termination you must stop using and delete all copies of the Software.
+
+6. No warranty. The Software is provided "as is", without warranty of any kind, express or implied, including
+   merchantability, fitness for a particular purpose and non-infringement.
+
+7. Limitation of liability. To the maximum extent permitted by law, Town is not liable for any indirect,
+   incidental, special, consequential or punitive damages, or for lost profits, data or business, arising from
+   the Software or its use.
+
+If your written agreement with Town conflicts with this license, that agreement governs.
