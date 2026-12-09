@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install the Town CLI
-        run: pip install "town-engine[bench,mcp]==0.7.13" "town-sdk @ git+https://github.com/trytown/town-plugin#subdirectory=plugins/town/sdk"
+        run: pip install "town-engine[bench,mcp]==0.7.14" "town-sdk @ git+https://github.com/trytown/town-plugin#subdirectory=plugins/town/sdk"
       # Add a step here that installs the agent's own dependencies.
       - name: Run the scenarios this change can affect
         id: town
