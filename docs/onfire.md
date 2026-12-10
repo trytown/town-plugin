@@ -31,7 +31,7 @@ In Claude Code you can use the Town plugin instead:
 /plugin install town@town
 ```
 
-The plugin's setup step installs `town-engine[bench,mcp]==0.7.17`, a compiled wheel from PyPI. Set an OpenAI or Anthropic API key in your environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`). If both are set, choose one with `export TOWN_LLM_PROVIDER=openai` or `export TOWN_LLM_PROVIDER=anthropic`. If your Anthropic key is not scoped to a workspace, also set `ANTHROPIC_WORKSPACE_ID` to the workspace's ID. No Onfire credentials, traces, or GitHub repository access are needed.
+The plugin's setup step installs `town-engine[bench,mcp]==0.7.18`, a compiled wheel from PyPI. Set an OpenAI or Anthropic API key in your environment (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`). If both are set, choose one with `export TOWN_LLM_PROVIDER=openai` or `export TOWN_LLM_PROVIDER=anthropic`. If your Anthropic key is not scoped to a workspace, also set `ANTHROPIC_WORKSPACE_ID` to the workspace's ID. No Onfire credentials, traces, or GitHub repository access are needed.
 
 ## 2. Build your company (about 10 minutes, about $1)
 
