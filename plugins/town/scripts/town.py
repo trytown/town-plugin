@@ -87,7 +87,7 @@ def install(args):
 
 
 ENGINE = Path(os.environ.get("TOWN_ENGINE_HOME") or Path.home() / ".town" / "engine")
-ENGINE_VERSION = "0.7.14"
+ENGINE_VERSION = "0.7.15"
 
 
 def engine_binary():
