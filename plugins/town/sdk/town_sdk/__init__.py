@@ -17,6 +17,7 @@ secrets), TOWN_TRACE_RESPONSES=shape records only its structure. Town uses them 
 answers the way the real one did. A response over 48 KB is dropped and the event says so.
 """
 import ipaddress
+import hashlib
 import json
 import io
 import os
@@ -34,6 +35,64 @@ MODEL_HOSTS = frozenset({
     "api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com", "api.mistral.ai",
     "api.groq.com", "api.cohere.com", "openrouter.ai",
 })
+MODEL_BODY_LIMIT = 8 * 1024 * 1024     # a model request is read only to fingerprint it, then dropped
+_MODEL_PARAMS = ("temperature", "top_p", "top_k", "max_tokens", "max_completion_tokens", "max_output_tokens",
+                 "reasoning", "reasoning_effort", "thinking", "tool_choice", "response_format", "seed", "stop",
+                 "parallel_tool_calls", "generationConfig", "inferenceConfig")
+
+
+def is_model_host(host):
+    """A host that serves model inference: the known providers, Azure OpenAI and Bedrock, and any host listed in
+    TOWN_TRACE_MODEL_HOSTS (a gateway or proxy in front of a model)."""
+    host = str(host or "").split(":")[0].casefold()
+    extra = {item.strip().casefold() for item in os.environ.get("TOWN_TRACE_MODEL_HOSTS", "").split(",") if item.strip()}
+    return (host in MODEL_HOSTS or host in extra or host.endswith(".openai.azure.com")
+            or host.startswith("bedrock-runtime.") and host.endswith(".amazonaws.com"))
+
+
+def _digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
+
+
+def model_fingerprint(target, body):
+    """What a model request asked for, as fingerprints only: the model, a SHA-256 of the rendered prompt (system and
+    messages as sent), of the tool definitions the model could see, and of the inference parameters, plus the tool
+    names. No prompt text and no tool description is kept. None when the body is not a JSON object."""
+    raw = _body_bytes(body)
+    if raw is None or len(raw) > MODEL_BODY_LIMIT:
+        return None
+    try:
+        request = json.loads(raw)
+    except (ValueError, UnicodeDecodeError):
+        return None
+    if not isinstance(request, dict):
+        return None
+    model = request.get("model") or request.get("modelId")
+    if not model:      # Gemini and Bedrock name the model in the path: /v1beta/models/<model>:generateContent
+        found = re.search(r"/models?/([^/:?]+)", str(target))
+        model = urllib.parse.unquote(found.group(1)) if found else None
+    prompt = {key: request[key] for key in ("system", "messages", "input", "instructions", "contents",
+                                            "systemInstruction", "prompt") if key in request}
+    tools = request.get("tools") or request.get("functions") or []
+    names = []
+    for tool in tools if isinstance(tools, list) else []:
+        if isinstance(tool, dict):
+            name = tool.get("name") or (tool.get("function") or {}).get("name") or \
+                ((tool.get("functionDeclarations") or [{}])[0] or {}).get("name")
+            if name:
+                names.append(str(name)[:120])
+    # The system prompt alone is stable across runs of one agent version; the whole prompt also holds the
+    # conversation (tool results), which differs from run to run.
+    messages = request.get("messages") if isinstance(request.get("messages"), list) else []
+    system = {key: request[key] for key in ("system", "instructions", "systemInstruction") if key in request}
+    system["messages"] = [message for message in messages
+                          if isinstance(message, dict) and message.get("role") in ("system", "developer")]
+    return {"model": str(model)[:200] if model else None, "prompt_sha256": _digest(prompt),
+            "system_sha256": _digest(system),
+            "tools_sha256": _digest(tools), "tool_names": sorted(names)[:200],
+            "params_sha256": _digest({key: request[key] for key in _MODEL_PARAMS if key in request})}
+
+
 _state = {"installed": False, "seq": 0}
 _quiet = threading.local()          # set while a call already recorded another way (an AWS call, our own delivery) is on the wire
 _statement_local = threading.local()
@@ -1028,8 +1087,7 @@ def install_http():
             return False
 
     def model_host(host):
-        return (host in MODEL_HOSTS or host.endswith(".openai.azure.com")
-                or host.startswith("bedrock-runtime.") and host.endswith(".amazonaws.com"))
+        return is_model_host(host)
 
     def replica_for(host):
         host = normalized_host(host)
@@ -1192,6 +1250,11 @@ def install_http():
                         asked[1], self.__dict__.get("_town_request_headers"),
                         self.__dict__.get("_town_request_body"), response, body, dropped,
                     )
+                if self.__dict__.get("_town_model_body"):
+                    fingerprint = model_fingerprint(asked[1], self._town_model_body)
+                    if fingerprint:
+                        trace_data = {**trace_data, "model_request": fingerprint}
+                self._town_model_body = None
                 http_event(asked[0], host, port, secure, asked[1], asked[2], status=getattr(response, "status", None),
                            error=error, server=None, replica=bool(replica), trace_data=trace_data)
         except Exception:
@@ -1233,6 +1296,10 @@ def install_http():
         self._town_asked = (method, url, time.time())
         self._town_request_headers, self._town_request_body = {}, None
         self._town_capture_request_body = False
+        destination = absolute_destination(url)
+        self._town_model_body = b"" if is_model_host(
+            destination[1] if destination else (getattr(self, "_tunnel_host", None) or self.host)) else None
+        self._town_capture_model_body = False
         replica = self.__dict__.get("_town_replica_info")
         absolute = absolute_destination(url)
         if replica and replica.get("via_absolute") and absolute:
@@ -1296,6 +1363,9 @@ def install_http():
             raw_body = _body_bytes(body)
             if _response_mode() and raw_body is not None and len(raw_body) <= HTTP_BODY_LIMIT:
                 self._town_request_body = raw_body
+            model_request = self.__dict__.get("_town_model_body") is not None
+            if model_request and raw_body is not None:
+                self._town_model_body = raw_body if len(raw_body) <= MODEL_BODY_LIMIT else None
             if replica:
                 if not replica.get("request_host_header"):
                     replica["request_host_header"] = replica["host_header"]
@@ -1304,12 +1374,20 @@ def install_http():
                     self.putheader("X-Town-Original-Host", replica["request_host_header"])
             result = endheaders(self, *args, **kwargs)
             self._town_capture_request_body = bool(_response_mode() and raw_body is None)
+            # the header block goes out through send() too: collect the body only after it, and only when it is sent
+            # separately (urllib3 streams it in chunks)
+            self._town_capture_model_body = bool(model_request and raw_body is None)
             return result
         except Exception as exc:                          # never sent: refused, no route, no such host
             note(self, error=type(exc).__name__)
             raise
 
     def recorded_send(self, data):
+        model_body = self.__dict__.get("_town_model_body")
+        if model_body is not None and self.__dict__.get("_town_capture_model_body"):
+            raw = _body_bytes(data)
+            if raw:
+                self._town_model_body = model_body + raw if len(model_body) + len(raw) <= MODEL_BODY_LIMIT else None
         if _response_mode() and self.__dict__.get("_town_capture_request_body"):
             raw = _body_bytes(data)
             if raw:
@@ -1414,6 +1492,10 @@ def install_http():
                 trace_data = http_trace_data(
                     target, request.headers, request_body, response_headers, body, dropped,
                 )
+            if is_model_host(host):
+                fingerprint = model_fingerprint(target, getattr(request, "_content", None))
+                if fingerprint:
+                    trace_data = {**trace_data, "model_request": fingerprint}
             http_event(request.method, host, port, secure, target, started, status=getattr(response, "status_code", None), error=error,
                        server=None, library=library, replica=bool(replica), trace_data=trace_data)
         except Exception:
