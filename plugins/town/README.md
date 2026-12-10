@@ -22,15 +22,16 @@ wraps it with the Town SDK (no code change by default), records runs on the task
 build the test data and scenarios, run the agent on a simulated environment on your machine, and write
 `town/assessment.html`. Traces stay in `.town/`.
 
-### Build a fictional company for a sales agent
+### Create a simulated company and test your agent in it
 
-Say "build me a company like X" or run `/town:build-company`. Claude describes the company with you (description,
-documents or URLs, your agent's tool list), runs `company build`, shows you `review.md` and builds only once you approve
-it, then reports the row counts and how many truths were planted. The company is stored in
-`town/companies/<slug>/v<N>/`. Connect your agent to it over MCP with `company serve` (stdio, or HTTP with
-`TOWN_COMPANY_TOKEN`), and score each session with `company score`. The same commands are `town company build|serve|score`
-in the Town CLI. Building calls the models of your own key: an OpenAI or Anthropic API key (`OPENAI_API_KEY` or
-`ANTHROPIC_API_KEY`; with both set, choose with `TOWN_LLM_PROVIDER`).
+Say "build me a company like X" or run `/town:build-company`. Claude runs the whole flow with you: checks the
+install and your model key, writes `company.md` with you (what the company sells, every system your team uses and
+what it holds, the agent under test), runs `company create` (the CRM, calls, emails and Slack, plus every other system
+you named, researched from its public API docs and simulated), answers any questions it stops on with you, reports
+the world and its qualify status, connects your agent over MCP (Claude Code, another MCP client, or by URL) and
+scores each session. The company is stored in `town/companies/<slug>/v<N>/`. The same commands are
+`town company create|show|serve|score` in the Town CLI. Model calls use your own key: an OpenAI or Anthropic API key
+(`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`; with both set, choose with `TOWN_LLM_PROVIDER`).
 
 ## What it does and does not do
 

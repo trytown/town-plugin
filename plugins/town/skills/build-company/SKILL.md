@@ -1,120 +1,128 @@
 ---
 name: build-company
-description: Build a fictional company with Town for the user's sales agent to work in - a CRM (accounts, contacts, deals, notes), Slack and signals with planted truths - serve it to the agent over MCP and score what the agent found. Use when the user says "build me a company like X", "synthetic company", "fake company", "fake CRM for my agent", "test my sales agent on a fake CRM", "town company build", or asks how to connect their agent to a Town company or score it.
+description: Run Town end to end for the user's agent - install Town, check the model key, describe the company, create a simulated world of it (CRM, calls, emails, Slack and every other system the description names, researched from public API docs), qualify it, connect the user's agent to it over MCP and score what the agent found. Use when the user says "build me a company like X", "simulate my company", "create a world for my agent", "synthetic company", "fake company", "fake CRM for my agent", "test my sales agent on a fake CRM", "town company create", "town company build", or asks how to connect their agent to a Town company or score it.
 ---
 
-# Build a fictional company for an agent
+# Run Town end to end: from install to a scored agent session
 
-Town builds a fictional company that looks like the user's customers: accounts, contacts, reps, deals, call notes,
-Slack messages and signals, with a few truths planted in them (who the champion of a deal is, what blocks it, which
-competitor is in it, when budget opens, a risk, a CRM field that is wrong). The user's agent talks to the company over
-MCP, and Town then scores which planted truths it found and whether its CRM writes were right.
+Town creates a realistic fictional company: accounts, contacts, deals with stage history, calls with transcripts,
+emails, Slack and signals, plus every other system the user's description names (a project tool, a support desk, a
+billing or hiring system), researched from that vendor's public API docs and simulated. It plants findable facts with
+answers computed in code, qualifies the world with a reference agent and two controls, serves it to the user's agent
+over MCP and scores what the agent found.
 
-1. build the company from a description (once per version);
-2. connect the user's agent to it with `company serve`;
-3. score each session with `company score`.
+The helper is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/town.py"`, called `town.py` below. Every engine command is
+`town.py engine -- <command>`. The engine itself is `$HOME/.town/engine/bin/town-engine` (or
+`$TOWN_ENGINE_HOME/bin/town-engine`); an MCP client starts that binary directly.
 
-The helper is `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/town.py"`, called `town.py` below. Every `town-engine ...`
-command is run as `town.py engine -- ...`. The Town CLI (`town company ...`) runs the same engine, so a user who has
-`town` installed can run the same commands as `town company build ...`.
+Work in the user's project folder. The company is written to `town/companies/<slug>/v<N>/` under it; run every command
+from that folder, or pass `--root <that folder>`.
 
-## Steps
+## 1. Install and check
 
-0. **Install and check prerequisites before a build.** Run `town.py setup`; it installs the engine if needed and ends
-   with doctor. Then run `town.py doctor` with live checks. If it reports `ready: no` or a required check fails,
-   explain the failures and fixes, then stop. Builds use live model calls, so do not substitute the offline check.
+Run `town.py setup`. It installs the engine (Python 3.11 to 3.13) if needed and ends with doctor. Then run
+`town.py doctor`.
+- If pip cannot find `town-engine` for this machine, say that Town does not publish the engine for this platform
+  yet, name the platform (`uname -sm`), and stop. Do not install from a source checkout unless the user asks for it.
+- If a required check fails, explain it and its fix, and stop. Optional warnings are not blockers.
 
-1. **Confirm the company commands.** Check the installed engine with `town.py engine -- company build --help`; if it
-   answers `invalid choice`, the install predates them: run `town.py setup --upgrade`.
+## 2. Model key
 
-2. **Gather what the company should look like.** Ask for, and use only what the user gives you:
-   - a description of the company the agent sells to or works for, in a few sentences (industry, product, pricing,
-     who buys it, sales motion, region, CRM and chat tools). A real company may be named as the model ("like X"); Town
-     invents a fictional one and never reuses the real name;
-   - documents or URLs about it (`--docs PATH_OR_URL ...`). URLs are fetched; with `--offline` nothing is fetched and
-     only local files are read;
-   - the agent's tool list, if the agent already has one (a JSON file, `--agent-tools FILE`), so the company is shaped
-     around the tools the agent really calls.
-   Size is `--size small` (default) or `medium`.
+Town calls the models of the user's own key: `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (with both set,
+`TOWN_LLM_PROVIDER=anthropic|openai` chooses). If doctor reports no usable key, tell the user to set it in their own
+terminal or shell profile and restart this session; never ask them to paste a key into the chat, and never print,
+echo or write a key. `GITHUB_TOKEN` is optional; it raises the limit for researching systems Town has not seen.
 
-3. **Tell the user what is sent to a model.** The build calls the models of the user's own key: an OpenAI or
-   Anthropic API key (`OPENAI_API_KEY`: `--model` default `gpt-5.4`, `--bulk-model` default `gpt-5.4-mini`;
-   `ANTHROPIC_API_KEY`: `claude-opus-5-5` and `claude-haiku-5-5`; with both keys set, `TOWN_LLM_PROVIDER` chooses).
-   The description, the documents and the tool list are sent to that provider. Get the user's go-ahead.
+## 3. Describe the company
 
-4. **Build, and get the owner's approval.** Run, without `--yes`:
-   ```
-   town.py engine -- company build --desc "<description>" [--docs ...] [--agent-tools FILE] --lake local
-   ```
-   It prints a JSON summary. The first run stops with `"status": "blocked"` and a `need`:
-   - `owner questions`: an essential fact is missing. Read `questions.json` in the printed `version` directory, ask the
-     user each question, write their answers to a JSON file (`{"<field>": <answer>, ...}`) and run the same command
-     again with `--answers FILE`. Each answer must have the brief's shape: `name`, `industry`, `product`, `region` are
-     strings; `motion` is exactly `"plg"`, `"sales_led"` or `"hybrid"`; `icp` is
-     `{"segments": [...], "titles": [...]}`; `pricing` is `{"model": "...", "acv_range": {"min": N, "max": N}}`;
-     `systems` is `{"crm": "...", "chat": "..."}`; `sales_stages` and `competitors` are non-empty lists of strings.
-   - `owner review`: read `review.md` in the `version` directory and show it to the user in full: the brief (and
-     where each field came from), the facts, the counts, the stages, blockers and risks. Ask whether it is right.
-     If they want changes, put their words in the answers file as `"corrections": ["<correction>", ...]` and run again.
-     When they approve, add `"review": "continue"` and `"spec_sha256": "<the spec_sha256 printed in review.md>"` to the
-     answers file and run again with `--answers FILE`. Never pass `--yes` for the user: it skips their review. Use it
-     only if the user says so for this build.
-   - any other `need` (a `Town defect`, a blocked fetch): show it to the user with the files it names and stop.
+Write `company.md` with the user, using only what they tell you. It needs, in a few sentences each:
+- what the company sells, to whom (segment, buyer titles), how it sells (sales-led, product-led or hybrid, cycle length)
+  and how customers pay;
+- "Our go-to-market team uses:" and one line per system: its product name and what it holds there (for example
+  "Wrike for customer onboarding: every new customer's onboarding project, its tasks, their status, the assignee and
+  the due dates");
+- the agent they want to test and what it combines.
 
-5. **Report the result.** When the status is `complete` (or `complete_with_limits`, say so and name the limits), give
-   the user: the company slug and version, the row counts per table from the summary, how many truths were planted
-   (the length of `truths.json`, never its contents; the printed summary's `solver_results` hold the truths' answers,
-   so do not paste the summary), and where it is stored (`town/companies/<slug>/v<N>/`, and the
-   lake keys when `--lake` published it). The same description, documents and options build the same version again
-   without new model calls.
+A real company may be named as the model ("like X"); Town invents a fictional one and never reuses the real name.
+Show the file to the user and get their OK before creating.
 
-6. **Connect the user's agent.** `company serve` serves the company over MCP. Reads: `search_accounts`, `get_account`,
-   `list_deals`, `get_deal`, `search_notes`, `list_slack_channels`, `read_slack_channel`, `search_slack`,
-   `search_signals`, `list_reps`. Writes: `update_deal`, `create_note`, `post_slack`; they land in the session only,
-   never in the company version. Each session is recorded in `town/companies/<slug>/v<N>/runs/<session_id>/`.
-   - **stdio** (Claude Code, Cursor and other MCP clients that start the server): add to the client's MCP config
-     (`.mcp.json`, `.cursor/mcp.json`, ...), with absolute paths:
-     ```json
-     {
-       "mcpServers": {
-         "town-company": {
-           "command": "/home/<user>/.town/engine/bin/town-engine",
-           "args": ["company", "serve", "<slug>", "--root", "<absolute project dir>", "--transport", "stdio"]
-         }
-       }
-     }
-     ```
-     (`"command": "town", "args": ["company", "serve", ...]` works the same when the Town CLI is installed.)
-   - **HTTP** (an agent running elsewhere): set a token and start the server, then give the agent the URL and the token
-     as a bearer token:
-     ```
-     export TOWN_COMPANY_TOKEN="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
-     town.py engine -- company serve <slug> --transport http --host 127.0.0.1 --port 8765
-     ```
-     Keep `--host 127.0.0.1` unless the user wants it reachable from other machines.
-   Then let the user (or their agent) work on the tasks they care about, for example "which deals at risk this quarter,
-   and why", "who is the real champion on deal X", "update the CRM where it is wrong".
+## 4. Tell the user what it costs and sends, then create
 
-7. **Score.** After a session, take the run directory it was recorded in and, if the user has the agent's final
-   answer as text, a file with it:
-   ```
-   town.py engine -- company score <slug> --run town/companies/<slug>/v<N>/runs/<session_id> [--answer answer.md]
-   ```
-   Give the user what it prints: which planted truths the agent found and which it missed, and whether each CRM write
-   was right. Do not add findings the score does not contain.
+Before the first create, tell the user: the description, and any documents given with `--docs`, are sent to their
+model provider; the run uses their key's credit; a company with one system Town has not seen takes about 35 to 75
+minutes. Get their go-ahead. Then run it in the background (it outlives a single tool call) and wait for it to finish:
 
-8. **Qualify the company.** Run the reference, no-op and broken-agent controls before relying on a company:
-   ```
-   town.py engine -- company qualify <slug> [--reference-model NAME] [--model JUDGE_MODEL] [--attempts N]
-   ```
-   The reference model defaults to `gpt-5.4`; `--model` selects the score judge, and `--judge-model` is its alias.
+```
+town.py engine -- company create --desc-file company.md --json
+```
+
+Optional: `--docs SYSTEM=URL_OR_PATH` for a system whose API docs the user has (an OpenAPI file, a Postman
+collection or a docs URL), `--size small|medium|large`, `--cost-ceiling USD`.
+
+It prints one JSON object. Read `status`, `verdict`, `slug`, `version`, `systems`, `stop`, `need` and `gaps`:
+- `status` `needs_owner`: Town is missing a fact about the company. `need.questions` lists the questions and
+  `need.answers_keys` the keys the answers need (`need.answers_example` shows their shape). Ask the user each question,
+  write their answers to `answers.json` with exactly those keys, and resume the same run:
+  ```
+  town.py engine -- company create --resume <run id> --answers answers.json --json
+  ```
+  The run id is in `need.resume`. Never invent an answer.
+- `verdict` `ready` or `degraded` with qualify `customer_ready`: the world is ready (step 5). `degraded` names its
+  limits in `gaps`; say them.
+- `verdict` `blocked`: say where it stopped (`stop.stage`, `stop.reason`, `stop.detail`) and the gaps, and stop. A
+  system marked `unsupported_no_public_docs` can be given its docs with `--docs SYSTEM=URL_OR_PATH`.
+
+## 5. Report the world
+
+Tell the user: the slug and version; each system and its status (`extended`: researched and simulated;
+`served_by_build`: built in; `missing`: not simulated, with its reason); the qualify status; and the named limits. For
+the full report run `town.py engine -- company show <slug>` (terminal) or `town.py engine -- company show <slug> --ui`
+(an offline dashboard in the browser). Never quote the planted facts or their answers.
+
+## 6. Connect the user's agent over MCP
+
+Ask which agent will work in the company, then connect it. Each session is recorded in
+`town/companies/<slug>/v<N>/runs/<session_id>/`; the agent's writes stay in its session and never change the company.
+
+- **Claude Code** (a separate session the user runs as the agent): with the user's OK (it changes their Claude Code
+  configuration), add the server for this project:
+  ```
+  claude mcp add --scope project town-company -- "$HOME/.town/engine/bin/town-engine" company serve <slug> --root "$PWD" --transport stdio
+  ```
+  The user starts a new Claude Code session in this folder and approves the server; its tools appear there.
+- **Another MCP client that starts servers** (Cursor, an agent framework): give the user this entry for its MCP config,
+  with absolute paths filled in:
+  ```json
+  {"mcpServers": {"town-company": {"command": "<home>/.town/engine/bin/town-engine",
+    "args": ["company", "serve", "<slug>", "--root", "<absolute project folder>", "--transport", "stdio"]}}}
+  ```
+- **An agent that connects by URL**: start the server in the background and give the user the endpoint:
+  ```
+  town.py engine -- company serve <slug> --transport http --port 8080
+  ```
+  The endpoint is `http://127.0.0.1:8080/mcp` (Streamable HTTP). From another machine a token is required: the user
+  sets `TOWN_COMPANY_TOKEN` in their own terminal before starting the server with `--host 0.0.0.0`, and their agent sends
+  it as `Authorization: Bearer <token>`. Never generate, print or store the token for them in the chat.
+
+Then the user gives their agent the work they care about, in its own words ("which onboarding projects are at risk
+and why", "who is the real champion on deal X", "update the CRM where it is wrong").
+
+## 7. Score a session
+
+List the sessions in `town/companies/<slug>/v<N>/runs/`, take the one the user means and, if they have the agent's
+final answer as text, a file with it:
+```
+town.py engine -- company score <slug> --run town/companies/<slug>/v<N>/runs/<session_id> [--answer answer.md]
+```
+Give the user what it prints: which planted facts the agent found and missed, and whether each write was right. Do not
+add findings the score does not contain. To rerun the world's own check: `town.py engine -- company qualify <slug>`.
 
 ## Rules
 
-- Never show, quote or summarise `truths.json`, `truths.draft.json`, `feedback.jsonl`, clues or hints to the user's
-  agent, and never put them in its prompt, tools or config: the score is only worth something if the agent finds the
-  truths itself. To the user, give the truth count; show the truths themselves only if the user asks, after the agent's
-  sessions are scored.
-- Never pass `--yes` on the user's behalf; their approval of `review.md` is the build's owner review.
-- The company is fictional. Never describe a result as how the agent does on the user's real CRM.
-- Use the Town CLI to build, serve and score. Do not write rows, truths or scores yourself in its place.
+- Never show, quote or summarise `truths.json`, `truths.draft.json`, `gold.json`, `feedback.jsonl`, clues or hints to the
+  user's agent, and never put them in its prompt, tools or config: the score is only worth something if the agent
+  finds the facts itself. To the user, give counts; show facts only if the user asks, after their sessions are scored.
+- Never invent owner answers, and never pass `--yes` for the user.
+- The company is fictional. Never describe a result as how the agent does on the user's real systems.
+- Use the Town CLI to create, serve and score. Do not write rows, facts or scores yourself in its place.
+- Keys and tokens stay in the user's environment: never ask for them in chat, print them or write them to a file.
